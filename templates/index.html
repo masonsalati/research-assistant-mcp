@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Research Assistant Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0a0f; --surface: #12121a; --border: #2a2a3d;
+      --accent: #7c6af7; --accent2: #f76a8f; --accent3: #6af7c8;
+      --text: #e8e8f0; --muted: #6b6b8a; --tag-bg: #1e1e30;
+    }
+    body { font-family: 'DM Mono', monospace; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .header { padding: 48px 64px 32px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-end; justify-content: space-between; }
+    .header h1 { font-family: 'Syne', sans-serif; font-size: 2.8rem; font-weight: 800; letter-spacing: -0.03em; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .header p { color: var(--muted); font-size: 0.8rem; margin-top: 8px; letter-spacing: 0.1em; text-transform: uppercase; }
+    .status { display: flex; align-items: center; gap: 8px; color: var(--accent3); font-size: 0.75rem; letter-spacing: 0.05em; }
+    .status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent3); box-shadow: 0 0 12px var(--accent3); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); }
+    .stat { padding: 24px 64px; border-right: 1px solid var(--border); }
+    .stat:last-child { border-right: none; }
+    .stat-num { font-family: 'Syne', sans-serif; font-size: 2.4rem; font-weight: 800; color: var(--accent); }
+    .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; margin-top: 4px; }
+    .tabs { display: flex; padding: 0 64px; border-bottom: 1px solid var(--border); }
+    .tab { padding: 16px 24px; font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; border-top: none; border-left: none; border-right: none; background: none; text-transform: uppercase; letter-spacing: 0.05em; transition: all 0.2s; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .content { padding: 48px 64px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .section-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 24px; }
+    .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .note-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; transition: all 0.2s; position: relative; overflow: hidden; }
+    .note-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); opacity: 0; transition: opacity 0.2s; }
+    .note-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .note-card:hover::before { opacity: 1; }
+    .note-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
+    .note-content { font-size: 0.78rem; color: var(--muted); line-height: 1.7; margin-bottom: 16px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .note-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag { background: var(--tag-bg); border: 1px solid var(--border); color: var(--accent); font-size: 0.65rem; padding: 3px 8px; border-radius: 4px; }
+    .note-date { font-size: 0.65rem; color: var(--muted); }
+    .empty-state { text-align: center; padding: 80px 0; color: var(--muted); }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.3; }
+    .empty-state p { font-size: 0.8rem; }
+    .refresh-btn { position: fixed; bottom: 32px; right: 32px; background: var(--accent); color: white; border: none; border-radius: 50px; padding: 12px 24px; font-family: 'DM Mono', monospace; font-size: 0.78rem; cursor: pointer; letter-spacing: 0.05em; transition: all 0.2s; }
+    .refresh-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(124,106,247,0.4); }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Research Assistant</h1>
+    <p>MCP-powered knowledge dashboard</p>
+  </div>
+  <div class="status">MCP SERVER RUNNING</div>
+</div>
+
+<div class="stats-bar">
+  <div class="stat">
+    <div class="stat-num">{{ notes | length }}</div>
+    <div class="stat-label">Total Notes</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num">{{ notes.values() | selectattr('tags') | list | length }}</div>
+    <div class="stat-label">Tagged Notes</div>
+  </div>
+  <div class="stat">
+    <div class="stat-num">{{ notes.values() | map(attribute='tags') | sum(start=[]) | list | unique | list | length }}</div>
+    <div class="stat-label">Unique Tags</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPanel('notes', this)">Notes</button>
+  <button class="tab" onclick="showPanel('citations', this)">Citations</button>
+</div>
+
+<div class="content">
+  <div id="notes" class="panel active">
+    <div class="section-label">Saved Research Notes</div>
+    {% if notes %}
+      <div class="notes-grid">
+        {% for id, note in notes.items() %}
+        <div class="note-card">
+          <div class="note-title">{{ note.title }}</div>
+          <div class="note-content">{{ note.content }}</div>
+          <div class="note-meta">
+            <div class="tags">
+              {% for tag in note.tags %}
+              <span class="tag">{{ tag }}</span>
+              {% endfor %}
+            </div>
+            <div class="note-date">{{ note.saved_at[:10] }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="icon">📭</div>
+        <p>No notes yet — ask Claude to save some research!</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div id="citations" class="panel">
+    <div class="section-label">Citation Notes</div>
+    {% set citations = citations.values() | list %}
+    {% if citations %}
+      <div class="notes-grid">
+        {% for note in citations %}
+        <div class="note-card">
+          <div class="note-title">{{ note.title }}</div>
+          <div class="note-content">{{ note.content }}</div>
+          <div class="note-meta">
+            <div class="tags">{% for tag in note.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</div>
+            <div class="note-date">{{ note.saved_at[:10] }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="icon">📄</div>
+        <p>No citation notes yet — ask Claude to format and save a citation!</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<button class="refresh-btn" onclick="location.reload()">↻ Refresh</button>
+
+<script>
+  function showPanel(id, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  }
+</script>
+</body>
+</html>
